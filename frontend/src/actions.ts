@@ -162,6 +162,13 @@ export const actions = {
     if (confirmDelete(host.label)) void run(() => mutate("hosts:delete", { id: host.id }), "Host excluído.");
   },
 
+  /** Adds or removes the host's optional Telnet port (host-card context menu). */
+  setTelnetPort: (host: Host, port?: number) =>
+    run(async () => {
+      await mutate("hosts:upsert", { id: host.id, telnetPort: port });
+      toast(port ? `Telnet habilitado na porta ${port}.` : "Telnet removido.");
+    }),
+
   connectHost: (host: Host) => {
     if (!host.address) {
       toast("Configure o endereço deste host antes de conectar.", true);

@@ -4,7 +4,7 @@ import { GhostButton, IconButton, SplitButton, Dropdown, type MenuItem } from ".
 import { Card, CardGrid, SectionTitle, ViewMenu, type ViewMode } from "../components/Content";
 import { HostDetails } from "../components/HostDetails";
 import { Icon } from "../icons/Icon";
-import { Popover } from "../components/Popover";
+import { Popover, useDismiss } from "../components/Popover";
 import { useAppState } from "../data/appStore";
 import { hostFilters, hostInGroup, useHostFilters, type HostSort } from "../data/hostFilters";
 import type { Group, Host } from "../../../shared/types";
@@ -78,6 +78,10 @@ export function HostsPage() {
   const [panel, setPanel] = useState<Panel>(null);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  /** host-card right-click menu (design "Overlay _ Host actions") */
+  const [ctxMenu, setCtxMenu] = useState<{ host: Host; x: number; y: number } | null>(null);
+  const ctxRef = useRef<HTMLDivElement>(null);
+  useDismiss(ctxRef, () => setCtxMenu(null));
   const tagsBtn = useRef<HTMLButtonElement>(null);
   const sortBtn = useRef<HTMLButtonElement>(null);
   const { state } = useAppState();
@@ -239,6 +243,11 @@ export function HostsPage() {
                         if (panel?.kind === "host") setPanel({ kind: "host", hostId: host.id });
                       }}
                       onDoubleClick={() => actions.connectHost(host)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setSelected(host.id);
+                        setCtxMenu({ host, x: e.clientX, y: e.clientY });
+                      }}
                       onEdit={() => {
                         setSelected(host.id);
                         setPanel({ kind: "host", hostId: host.id });
@@ -270,6 +279,39 @@ export function HostsPage() {
         />
       )}
       {panel?.kind === "group" && <NewGroupPanel onClose={() => setPanel(null)} />}
+      {/* host-card right-click menu (design "Overlay _ Host actions"): Connect / Add Telnet / Duplicate / Remove */}
+      {ctxMenu && (
+        <div
+          ref={ctxRef}
+          role="menu"
+          aria-label="Host actions"
+          className="fixed z-50 w-[168px] rounded-lg border border-input bg-dropdown p-1.5 shadow-popover"
+          style={{
+            left: Math.max(4, Math.min(ctxMenu.x, window.innerWidth - 184)),
+            top: Math.max(4, Math.min(ctxMenu.y, window.innerHeight - 180)),
+          }}
+        >
+          <Dropdown
+            items={[
+              { id: "connect", label: "Connect", icon: "rocket" },
+              ctxMenu.host.telnetPort
+                ? { id: "remove-telnet", label: "Remove Telnet", icon: "close" as const }
+                : { id: "add-telnet", label: "Add Telnet", icon: "plus-circle" as const },
+              { id: "duplicate", label: "Duplicate", icon: "copy" },
+              { id: "remove", label: "Remove", icon: "trash" },
+            ]}
+            onSelect={(id) => {
+              const host = ctxMenu.host;
+              setCtxMenu(null);
+              if (id === "connect") actions.connectHost(host);
+              else if (id === "add-telnet") void actions.setTelnetPort(host, 23);
+              else if (id === "remove-telnet") void actions.setTelnetPort(host, undefined);
+              else if (id === "duplicate") actions.duplicateHost(host);
+              else if (id === "remove") actions.deleteHost(host);
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
