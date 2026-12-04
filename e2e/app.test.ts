@@ -59,7 +59,9 @@ describe("RemoteSSH app", () => {
 
   it("opens the serial setup and closes it without hardware", async () => {
     await page.getByRole("button", { name: "Serial" }).click();
-    await expect(page.getByText("Serial Port")).toBeVisible({ timeout: 10_000 });
+    // "Serial Port" renders as a hidden <select> option when no ports are found
+    // (runner without serial hardware); the "Baud rate" label is always visible
+    await expect(page.getByText("Baud rate")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByPlaceholder("Find a host or ssh user@hostname...")).toBeVisible({ timeout: 10_000 });
   });
