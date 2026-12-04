@@ -1,6 +1,6 @@
 {
   "name": "remotessh",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "RemoteSSH desktop para Linux",
   "author": "joao-eder <178027019+joao-eder@users.noreply.github.com>",

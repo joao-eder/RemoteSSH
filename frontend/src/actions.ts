@@ -48,11 +48,9 @@ function confirmDelete(label: string) {
   return window.confirm(`Excluir “${label}”? Esta ação não pode ser desfeita.`);
 }
 
-/** Input of the Host Details panel: host fields plus an optional new password. */
+/** Input of the Host Details panel / host forms. Passwords go through `savePassword`. */
 export type HostSaveInput = Partial<Omit<Host, "id" | "createdAt" | "updatedAt">> & {
   id?: string;
-  /** When present, creates/updates a password credential in the local keychain and links it. */
-  password?: string;
 };
 
 export const actions = {
@@ -124,25 +122,34 @@ export const actions = {
       await openTerminal({ kind: "serial", serial: settings }, settings.path);
     }),
 
-  /** Creates/updates a host; when `password` comes filled, stores it encrypted in the keychain.
-   * Throws so callers (Host Details panel) can show the error inline. */
+  /** Creates/updates a host. Throws so callers (Host Details panel) can show the error inline.
+   * The password is handled separately by `savePassword` (committed on blur/Enter/Connect/close). */
   saveHost: async (input: HostSaveInput): Promise<Host> => {
-    const { password, ...hostFields } = input;
-    let saved = await mutate<Host>("hosts:upsert", hostFields);
-    if (password) {
-      const existing = saved.credentialId ? getAppState().credentials.find((c) => c.id === saved.credentialId) : undefined;
+    return mutate<Host>("hosts:upsert", input);
+  },
+
+  /** Stores or removes the host password in the OS keychain. Called on Connect,
+   * blur, Enter or when the panel closes — never on every keystroke. An empty
+   * string removes the saved password. The value never comes back to the UI:
+   * the panel only knows whether a password exists (password credential linked). */
+  savePassword: (host: Host, password: string) =>
+    run(async () => {
+      const existing = host.credentialId ? getAppState().credentials.find((c) => c.id === host.credentialId) : undefined;
+      if (!password) {
+        if (existing?.type !== "password") return;
+        await mutate("credentials:delete", { id: existing.id });
+        await mutate("hosts:upsert", { id: host.id, credentialId: undefined });
+        return;
+      }
       const credential = await mutate<Credential>("credentials:upsert", {
         id: existing?.type === "password" ? existing.id : undefined,
         type: "password",
-        label: `${saved.label} — senha`,
-        username: saved.username || existing?.username,
+        label: `${host.label || host.address} — senha`,
+        username: host.username || existing?.username,
         password,
       });
-      saved = await mutate<Host>("hosts:upsert", { id: saved.id, credentialId: credential.id });
-      await refreshState();
-    }
-    return saved;
-  },
+      await mutate("hosts:upsert", { id: host.id, credentialId: credential.id });
+    }),
 
   duplicateHost: (host: Host) =>
     run(async () => {

@@ -67,6 +67,9 @@ function normalizeHost(input: Partial<Host>, current?: Host): Host {
     // routers, appliances) does not negotiate the modern ssh2 defaults.
     legacyAlgorithms: changed(input, "legacyAlgorithms") ? Boolean(input.legacyAlgorithms) : current?.legacyAlgorithms ?? true,
     agentForwarding: changed(input, "agentForwarding") ? Boolean(input.agentForwarding) : current?.agentForwarding ?? false,
+    telnetPort: changed(input, "telnetPort")
+      ? input.telnetPort === undefined || input.telnetPort === null || (input.telnetPort as unknown) === "" ? undefined : port(input.telnetPort)
+      : current?.telnetPort,
     backspace: changed(input, "backspace")
       ? input.backspace === "ctrl-h" || input.backspace === "delete" ? input.backspace : "default"
       : current?.backspace ?? "default",

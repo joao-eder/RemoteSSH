@@ -91,7 +91,7 @@ export function SerialView({ sessionId }: { sessionId: string }) {
               <Icon name={advanced ? "chevron-down" : "chevron-right"} size={16} />
             </button>
             {advanced && (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-5 px-2.5 pt-3 pb-3">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-5 px-2.5 pt-3 pb-3 [&_.bg-content]:bg-input">
                 <Field label="Data bits" value={String(s.dataBits)} onChange={(v) => up({ dataBits: Number(v) as SerialOpenOptions["dataBits"] })}>
                   {[5, 6, 7, 8].map((b) => (
                     <option key={b}>{b}</option>

@@ -263,7 +263,9 @@ export function HostsPage() {
           key={panel.isNew ? "new" : panel.hostId}
           host={panelHost}
           isNew={panel.isNew}
-          onCreated={(id) => setPanel({ kind: "host", hostId: id })}
+          /* no panel switch on creation: HostDetails tracks the new id internally,
+             so fields (and a typed password) survive the first auto-save */
+          onCreated={() => undefined}
           onClose={() => setPanel(null)}
         />
       )}

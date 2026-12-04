@@ -1,9 +1,9 @@
 import type { Group, Host, Protocol } from "../shared/types";
 import { id, now } from "./utils";
 
-export const CSV_HEADER = ["Groups", "Label", "Tags", "Hostname/IP", "Protocol", "Port", "Username", "Password"] as const;
+export const CSV_HEADER = ["Groups", "Label", "Tags", "Hostname/IP", "Protocol", "Port", "Telnet Port", "Username", "Password"] as const;
 
-type Column = "group" | "label" | "tags" | "address" | "protocol" | "port" | "username" | "password";
+type Column = "group" | "label" | "tags" | "address" | "protocol" | "port" | "telnetPort" | "username" | "password";
 type ParsedRow = { cells: string[]; line: number };
 export type ParsedHostsFile = {
   groups: Group[];
@@ -24,6 +24,7 @@ const ALIASES: Record<string, Column> = {
   protocol: "protocol",
   protocolo: "protocol",
   port: "port", porta: "port",
+  "telnet port": "telnetPort", telnetport: "telnetPort", "porta telnet": "telnetPort", portatelnet: "telnetPort", telnet: "telnetPort",
   username: "username", user: "username", login: "username", usuário: "username", usuario: "username",
   password: "password", senha: "password",
 };
@@ -188,6 +189,14 @@ export function hostsFromCsv(text: string): ParsedHostsFile {
     if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
       throw new CsvError(`Linha ${row.line}: porta inválida "${portText}".`);
     }
+    const telnetPortText = get("telnetPort");
+    let telnetPort: number | undefined;
+    if (telnetPortText) {
+      telnetPort = Number(telnetPortText);
+      if (!Number.isInteger(telnetPort) || telnetPort < 1 || telnetPort > 65535) {
+        throw new CsvError(`Linha ${row.line}: porta Telnet inválida "${telnetPortText}".`);
+      }
+    }
     const groupParts = get("group").split("/").map((part) => part.trim()).filter(Boolean);
     getGroup(groupParts);
     const hostId = id();
@@ -197,6 +206,7 @@ export function hostsFromCsv(text: string): ParsedHostsFile {
       label: get("label") || address,
       address,
       port: parsedPort,
+      telnetPort,
       protocol,
       username: get("username"),
       groupPath: groupParts.length ? groupParts.join("/") : undefined,
@@ -243,7 +253,7 @@ export function hostsToCsv(groups: Group[], hosts: Host[]): string {
   };
   const lines = hosts.map((host) => [
     legacyPath(host), host.label, host.tags.join(";"), host.address,
-    host.protocol, String(host.port), host.username, "",
+    host.protocol, String(host.port), host.telnetPort ? String(host.telnetPort) : "", host.username, "",
   ].map(escapeCsv).join(","));
   return `\uFEFF${[CSV_HEADER.join(","), ...lines].join("\r\n")}\r\n`;
 }

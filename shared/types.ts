@@ -24,6 +24,8 @@ export type Host = {
   legacyAlgorithms?: boolean;
   /** Requests SSH agent forwarding after connecting. */
   agentForwarding?: boolean;
+  /** Optional Telnet port ("Add Telnet"); Telnet sessions connect through it. */
+  telnetPort?: number;
   /** Backspace byte sent to the server. Default keeps the terminal standard (DEL). */
   backspace?: "default" | "ctrl-h" | "delete";
   createdAt: string;

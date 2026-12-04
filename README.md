@@ -89,7 +89,7 @@ O script compila o aplicativo, monta o bundle e exporta `release/RemoteSSH-<vers
 
 O GitHub executa a validação real em **Ubuntu 24.04** (`ubuntu-24.04`):
 
-- **CI** (`.github/workflows/ci.yml`): roda a cada push em `main` e PRs — typecheck, 51 testes, build de produção e um **smoke test** que inicia o Electron de verdade sob `xvfb` (`electron . --smoke` sai com código 0 só se a janela carregar).
+- **CI** (`.github/workflows/ci.yml`): roda a cada push em `main` e PRs — typecheck, 52 testes, build de produção e um **smoke test** que inicia o Electron de verdade sob `xvfb` (`electron . --smoke` sai com código 0 só se a janela carregar).
 - **Release** (`.github/workflows/release.yml`): roda a cada tag `v*` (ou manualmente em *Actions → Release → Run workflow*). Valida que a tag corresponde à versão do `package.json`, roda o build completo e empacota um **`.deb`** com `electron-builder`, publicando-o em **Releases**.
 
 O alvo de distribuição é o `.deb` — instalação direta no Ubuntu/Debian, sem sandbox nem dependência de runtimes externos no CI. O empacotamento Flatpak (`flatpak/`, `npm run flatpak-build`) permanece disponível para build local, mas não faz parte da release automática; a reavaliação do CI Flatpak está pendente.

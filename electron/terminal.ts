@@ -329,7 +329,8 @@ export class TerminalManager {
 
   private startTelnet(session: Session, host: Host): Promise<void> {
     const address = host.address;
-    const port = host.port;
+    // Telnet sessions use the host's dedicated Telnet port ("Add Telnet"), falling back to the main port
+    const port = host.telnetPort ?? host.port;
     const socket = new net.Socket();
     socket.setKeepAlive(true, 30_000);
     const filter = new TelnetFilter(socket, (text) => this.data(session, text));

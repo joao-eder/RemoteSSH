@@ -45,6 +45,13 @@ describe("hostsFromCsv", () => {
     expect(restored.tags).toEqual(["web", "critical"]);
     expect(parsed.groups.map((item) => item.name)).toEqual(["Clients", "Production"]);
   });
+  it("roundtrips the Telnet port and rejects invalid values", () => {
+    const original = [host({ telnetPort: 3023 })];
+    const parsed = hostsFromCsv(hostsToCsv([], original));
+    expect(parsed.hosts[0].telnetPort).toBe(3023);
+    expect(hostsFromCsv("Hostname/IP,Telnet Port\n10.0.0.9,").hosts[0].telnetPort).toBeUndefined();
+    expect(() => hostsFromCsv("Hostname/IP,Telnet Port\n10.0.0.9,70000")).toThrow(CsvError);
+  });
   it("accepts semicolon delimiters and header aliases", () => {
     const parsed = hostsFromCsv("Nome;Hostname/IP;Porta;Protocolo;Usuário;Senha\nsrv;10.0.0.5;2222;telnet;root;secret");
     expect(parsed.hosts[0]).toMatchObject({ label: "srv", address: "10.0.0.5", port: 2222, protocol: "telnet", username: "root" });

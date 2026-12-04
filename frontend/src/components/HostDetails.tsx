@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { actions } from "../actions";
 import { Icon, type IconName } from "../icons/Icon";
-import { useAppState } from "../data/appStore";
+import { getAppState, mutate, useAppState } from "../data/appStore";
 import { Dropdown } from "./Buttons";
 import { Popover } from "./Popover";
-import type { Host, Protocol } from "../../../shared/types";
+import type { Credential, Host, Protocol } from "../../../shared/types";
 
 /** Rounded block of the panel ("Address", "General", "SSH on 22 port"…). */
 function Block({ title, children, className = "" }: { title?: ReactNode; children: ReactNode; className?: string }) {
@@ -56,6 +56,7 @@ type Draft = {
   label: string;
   address: string;
   port: string;
+  telnetPort: string;
   protocol: Protocol;
   username: string;
   groupPath: string;
@@ -73,6 +74,7 @@ function toDraft(host?: Host): Draft {
     label: host?.label ?? "",
     address: host?.address ?? "",
     port: String(host?.port ?? (host?.protocol === "telnet" ? 23 : 22)),
+    telnetPort: host?.telnetPort ? String(host.telnetPort) : "",
     protocol: host?.protocol ?? "ssh",
     username: host?.username ?? "",
     groupPath: host?.groupPath ?? "",
@@ -88,9 +90,11 @@ function toDraft(host?: Host): Draft {
 }
 
 /**
- * Right panel to view/edit a host (Termius "Host Details"). Changes are saved
- * automatically to the backend store (hosts file gets the unsaved dot); the
- * password goes encrypted to the local keychain, never to the CSV.
+ * Right panel to view/edit a host (Termius "Host Details"). Host fields are saved
+ * automatically (debounced) to the backend store; the password is committed only on
+ * blur, Enter, Connect or panel close — never per keystroke — and goes encrypted to
+ * the local keychain. The backend never returns it, so the field is never bound to
+ * the host data (that was the "one character at a time" bug).
  */
 export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; isNew?: boolean; onCreated?: (id: string) => void; onClose: () => void }) {
   const { state } = useAppState();
@@ -105,20 +109,25 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
   const moreBtn = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const draftRef = useRef(draft);
-  const passwordRef = useRef("");
   const changedRef = useRef(false);
   draftRef.current = draft;
-  passwordRef.current = password;
 
   const id = host?.id ?? createdId;
-  const credential = (isNew && !id ? undefined : state.credentials.find((c) => c.id === (host?.credentialId ?? draft.credentialId)));
+  const freshHost = id ? state.hosts.find((item) => item.id === id) : undefined;
+  // "hasPassword": a password credential is linked to this host (the secret itself never comes back)
+  const passwordCredential = freshHost?.credentialId ? state.credentials.find((c) => c.id === freshHost.credentialId && c.type === "password") : undefined;
+  const linkedCredential = freshHost?.credentialId ? state.credentials.find((c) => c.id === freshHost.credentialId) : undefined;
+
+  // pending password, flushed when the panel closes or switches host
+  const pending = useRef<{ host?: Host; password: string }>({ password: "" });
+  pending.current = { host: freshHost, password };
 
   const up = (p: Partial<Draft>) => {
     changedRef.current = true;
     setDraft((current) => ({ ...current, ...p }));
   };
 
-  const persist = async (withPassword: string): Promise<Host | undefined> => {
+  const persist = async (): Promise<Host | undefined> => {
     const current = draftRef.current;
     if (!current.address.trim()) return undefined;
     const payload = {
@@ -126,6 +135,7 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
       label: current.label.trim() || current.address.trim(),
       address: current.address.trim(),
       port: Number(current.port) || (current.protocol === "telnet" ? 23 : 22),
+      telnetPort: current.telnetPort ? Number(current.telnetPort) : undefined,
       protocol: current.protocol,
       username: current.username.trim(),
       groupPath: current.groupPath.trim() || undefined,
@@ -136,14 +146,12 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
       startupSnippetId: current.startupSnippetId || undefined,
       jumpHostId: current.jumpHostId || undefined,
       credentialId: current.credentialId || undefined,
-      password: withPassword || undefined,
     };
     try {
       const savedHost = await actions.saveHost(payload);
       setError("");
       setSaved(true);
       window.setTimeout(() => setSaved(false), 1500);
-      setPassword("");
       if (!id && savedHost.id) {
         setCreatedId(savedHost.id);
         onCreated?.(savedHost.id);
@@ -155,30 +163,59 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
     }
   };
 
-  // auto-save (debounced) on every change; the first change triggers the save
+  /** Sends the typed password once (blur, Enter or Connect) and empties the field. */
+  const commitPassword = (target?: Host) => {
+    const hostTarget = target ?? pending.current.host;
+    const value = pending.current.password.trim();
+    if (!value || !hostTarget) return;
+    void actions.savePassword(hostTarget, value);
+    setPassword("");
+    setShowPassword(false);
+  };
+
+  // auto-save (debounced) on field changes only — the password is NOT part of it
   useEffect(() => {
     if (!changedRef.current) return;
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void persist(passwordRef.current), 450);
+    timer.current = window.setTimeout(() => void persist(), 450);
     return () => window.clearTimeout(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, password]);
+  }, [draft]);
+
+  // panel closed or switched host with a password still typed: commit it
+  useEffect(
+    () => () => {
+      const p = pending.current;
+      if (p.host && p.password.trim()) void actions.savePassword(p.host, p.password);
+    },
+    [],
+  );
 
   const close = () => {
     window.clearTimeout(timer.current);
+    const p = pending.current;
+    if (p.host && p.password.trim()) void actions.savePassword(p.host, p.password);
+    // a brand-new host whose fields were cleared again is removed instead of saved empty
+    if (createdId && !draftRef.current.address.trim() && !draftRef.current.label.trim()) {
+      void mutate("hosts:delete", { id: createdId }).catch(() => undefined);
+    }
     onClose();
   };
 
   const connect = async () => {
     window.clearTimeout(timer.current);
-    const savedHost = await persist(passwordRef.current);
-    const target = savedHost ?? (createdId ? state.hosts.find((item) => item.id === createdId) : undefined);
+    const savedHost = await persist();
+    if (password.trim()) {
+      const target = savedHost ?? (createdId ? getAppState().hosts.find((item) => item.id === createdId) : undefined);
+      if (target) await actions.savePassword(target, password);
+      setPassword("");
+      setShowPassword(false);
+    }
+    const targetId = savedHost?.id ?? host?.id;
+    const target = targetId ? getAppState().hosts.find((item) => item.id === targetId) : undefined;
     if (target) actions.connectHost(target);
     else if (draftRef.current.address.trim()) actions.quickConnect(draftRef.current.address.trim());
   };
-
-  const protocolLabel = draft.protocol === "telnet" ? "Telnet" : "SSH";
-  void protocolLabel;
 
   return (
     <aside aria-label="Host Details" className="flex w-[338px] shrink-0 flex-col border-l border-border bg-surface">
@@ -200,9 +237,9 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
                 setMenuOpen(false);
                 if (selected === "connect") void connect();
                 if (selected === "open-csv") actions.saveHostsFile();
-                if (selected === "duplicate" && host) void actions.duplicateHost(host);
-                if (selected === "remove" && host) {
-                  actions.deleteHost(host);
+                if (selected === "duplicate" && freshHost) void actions.duplicateHost(freshHost);
+                if (selected === "remove" && freshHost) {
+                  actions.deleteHost(freshHost);
                   onClose();
                 }
               }}
@@ -281,29 +318,40 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
             <Input icon="person" placeholder="Username" value={draft.username} onChange={(e) => up({ username: e.target.value })} autoComplete="off" />
             <Input
               icon="lock"
-              placeholder={credential?.hasPassphrase ? "Senha salva (digite para trocar)" : "Password"}
+              placeholder={passwordCredential ? "Senha salva — digite para trocar" : "Password"}
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               value={password}
-              onChange={(e) => {
-                changedRef.current = true;
-                setPassword(e.target.value);
-              }}
+              onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => commitPassword()}
+              onKeyDown={(e) => e.key === "Enter" && commitPassword()}
               title="Fica cifrada no keyring do sistema; nunca vai para o CSV"
               right={
-                <button type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((v) => !v)} className="text-fg-muted hover:text-fg">
-                  <Icon name={showPassword ? "eye" : "eye-off"} size={16} />
-                </button>
+                password ? (
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    onMouseDown={(e) => e.preventDefault() /* keeps focus: no commit while toggling */}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="text-fg-muted hover:text-fg"
+                  >
+                    <Icon name={showPassword ? "eye" : "eye-off"} size={16} />
+                  </button>
+                ) : passwordCredential ? (
+                  <button type="button" aria-label="Remover senha salva" title="Remover senha salva" onClick={() => freshHost && actions.savePassword(freshHost, "")} className="text-fg-muted hover:text-fg">
+                    <Icon name="close" size={14} />
+                  </button>
+                ) : null
               }
             />
             <button onClick={actions.newKey} className="flex h-7 items-center gap-2 self-start rounded-md px-1 text-[13px] text-fg-secondary hover:text-fg">
               <Icon name="plus" size={14} />
               SSH ID, Key, Certificate, FIDO2
             </button>
-            {credential && (
+            {linkedCredential && (
               <SelectLine icon="key" label="Credential" value={draft.credentialId} onChange={(v) => up({ credentialId: v })}>
                 <option value="">Ask / SSH agent</option>
-                {state.credentials.map((c) => (
+                {state.credentials.map((c: Credential) => (
                   <option key={c.id} value={c.id}>
                     {c.label} ({c.type})
                   </option>
@@ -345,6 +393,31 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
             </div>
           )}
         </Block>
+
+        {draft.telnetPort ? (
+          <Block>
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              Telnet on
+              <input
+                aria-label="Porta Telnet"
+                inputMode="numeric"
+                value={draft.telnetPort}
+                placeholder="23"
+                onChange={(e) => up({ telnetPort: e.target.value.replace(/\D/g, "").slice(0, 5) })}
+                className="h-[30px] w-[78px] rounded-lg border border-border-empty bg-transparent px-2.5 font-normal outline-none focus:border-accent-ring"
+              />
+              port
+              <button aria-label="Remover Telnet" title="Remover Telnet" onClick={() => up({ telnetPort: "" })} className="ml-auto text-fg-muted hover:text-fg">
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          </Block>
+        ) : (
+          <button onClick={() => up({ telnetPort: "23" })} className="mx-4 flex h-[37px] shrink-0 items-center justify-center gap-2 rounded-xl bg-hover text-sm font-semibold hover:bg-input">
+            <Icon name="plus-circle" size={17} />
+            Add Telnet
+          </button>
+        )}
 
         {error && <p className="mx-4 rounded-lg bg-[#3a1d1d] px-3 py-2 text-xs text-[#f2a0a0] select-text">{error}</p>}
       </div>
