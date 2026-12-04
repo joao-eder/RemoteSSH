@@ -9,10 +9,10 @@ permissions:
   contents: write
 
 jobs:
-  flatpak:
-    name: Flatpak bundle (ubuntu-24.04)
+  deb:
+    name: .deb package (ubuntu-24.04)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -30,41 +30,41 @@ jobs:
             exit 1
           fi
 
-      - name: Install Flatpak tooling
+      - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          npm ci
+          npm ci --prefix frontend
 
-      - name: Configure Flathub (user installation)
-        run: flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+      - name: Build (backend + frontend)
+        run: npm run build
 
-      - name: Build Flatpak bundle
+      - name: Package .deb
         shell: bash
-        run: bash scripts/flatpak-build.sh 2>&1 | tee build.log
+        run: npx electron-builder --linux deb --x64 --publish never 2>&1 | tee deb-build.log
 
       - name: Dump failure log as annotations
         if: failure()
         run: |
-          if [ -f build.log ]; then
-            tail -n 100 build.log | while IFS= read -r line; do echo "::error::${line:0:4000}"; done
+          if [ -f deb-build.log ]; then
+            tail -n 100 deb-build.log | while IFS= read -r line; do echo "::error::${line:0:4000}"; done
           fi
 
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
-          path: build.log
+          name: deb-build-log
+          path: deb-build.log
           if-no-files-found: ignore
 
-      - name: Upload bundle artifact
+      - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RemoteSSH-flatpak
-          path: release/*.flatpak
+          name: RemoteSSH-deb
+          path: release/*.deb
           if-no-files-found: error
 
-      - name: Create GitHub release and attach bundle
+      - name: Create GitHub release and attach .deb
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,4 +72,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --title "RemoteSSH ${GITHUB_REF_NAME}" \
             --generate-notes \
-            release/RemoteSSH-*.flatpak
+            release/*.deb

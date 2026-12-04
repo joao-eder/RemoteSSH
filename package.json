@@ -58,6 +58,7 @@
       ],
       "category": "Network",
       "executableName": "remotessh",
+      "icon": "flatpak/com.remotessh.RemoteSSH.svg",
       "synopsis": "Cliente SSH, SFTP e terminais remotos",
       "description": "Cliente desktop Linux para SSH, SFTP, Telnet, serial e encaminhamento de portas.",
       "desktop": {

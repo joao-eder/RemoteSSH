@@ -24,7 +24,7 @@ Túneis e sessões permanecem ativos somente enquanto o aplicativo estiver em ex
 - **Backend:** TypeScript, `ssh2`, `node-pty` e `serialport`.
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS e xterm.js.
 - **Persistência:** JSON local com escrita atômica; segredos separados dos metadados.
-- **Distribuição alvo:** Flatpak para Linux, com Ubuntu 24.04+ como ambiente de validação.
+- **Distribuição alvo:** pacote `.deb` para Ubuntu 24.04+ (publicado automaticamente pelo CI), com build Flatpak mantido como script local.
 
 O renderer não recebe acesso direto ao Node.js. A bridge isolada `window.remoteSSH` expõe somente IPC e eventos explicitamente permitidos.
 
@@ -86,7 +86,9 @@ O script compila o aplicativo, monta o bundle e exporta `release/RemoteSSH-<vers
 O GitHub executa a validação real em **Ubuntu 24.04** (`ubuntu-24.04`):
 
 - **CI** (`.github/workflows/ci.yml`): roda a cada push em `main` e PRs — typecheck, 51 testes, build de produção e um **smoke test** que inicia o Electron de verdade sob `xvfb` (`electron . --smoke` sai com código 0 só se a janela carregar).
-- **Release** (`.github/workflows/release.yml`): roda a cada tag `v*` (ou manualmente em *Actions → Release → Run workflow*). Valida que a tag corresponde à versão do `package.json`, executa `npm run flatpak-build` com `flatpak-builder` e os runtimes do Flathub, e publica o `.flatpak` automaticamente em **Releases**.
+- **Release** (`.github/workflows/release.yml`): roda a cada tag `v*` (ou manualmente em *Actions → Release → Run workflow*). Valida que a tag corresponde à versão do `package.json`, roda o build completo e empacota um **`.deb`** com `electron-builder`, publicando-o em **Releases**.
+
+O alvo de distribuição é o `.deb` — instalação direta no Ubuntu/Debian, sem sandbox nem dependência de runtimes externos no CI. O empacotamento Flatpak (`flatpak/`, `npm run flatpak-build`) permanece disponível para build local, mas não faz parte da release automática; a reavaliação do CI Flatpak está pendente.
 
 Para gerar uma release:
 
@@ -95,7 +97,13 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Ao final, o bundle aparece em `https://github.com/joao-eder/RemoteSSH/releases`.
+Ao final, o `.deb` aparece em `https://github.com/joao-eder/RemoteSSH/releases`.
+
+Instalação no Ubuntu 24.04+:
+
+```bash
+sudo apt install ./remotessh_0.1.0_amd64.deb
+```
 
 ### Estado da validação
 
