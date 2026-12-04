@@ -13,6 +13,7 @@ for tool in flatpak flatpak-builder node npm; do
 done
 
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1786329600}"
+trap 'echo "::error::flatpak-build falhou na linha $LINENO do script. As annotations seguintes contêm o tail do build.log."' ERR
 npm ci
 npm ci --prefix frontend
 npm run build

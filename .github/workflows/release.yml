@@ -39,6 +39,7 @@ jobs:
         run: flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Build Flatpak bundle
+        shell: bash
         run: bash scripts/flatpak-build.sh 2>&1 | tee build.log
 
       - name: Dump failure log as annotations
