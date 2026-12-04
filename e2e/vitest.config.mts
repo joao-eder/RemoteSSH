@@ -9,5 +9,7 @@ export default defineConfig({
     environment: "node",
     testTimeout: 180_000,
     hookTimeout: 120_000,
+    // one Electron instance at a time (each test file launches its own app)
+    fileParallelism: false,
   },
 });

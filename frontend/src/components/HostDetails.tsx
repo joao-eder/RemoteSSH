@@ -367,7 +367,7 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
             />
             <button onClick={actions.newKey} className="flex h-7 items-center gap-2 self-start rounded-md px-1 text-[13px] text-fg-secondary hover:text-fg">
               <Icon name="plus" size={14} />
-              SSH ID, Key, Certificate, FIDO2
+              SSH ID / Key
             </button>
             {linkedCredential && (
               <SelectLine icon="key" label="Credential" value={draft.credentialId} onChange={(v) => up({ credentialId: v })}>

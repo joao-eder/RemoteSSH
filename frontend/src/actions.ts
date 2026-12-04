@@ -184,9 +184,6 @@ export const actions = {
   deleteCredential: (credential: Credential) => {
     if (confirmDelete(credential.label)) void run(() => mutate("credentials:delete", { id: credential.id }), "Credencial excluída.");
   },
-  newCertificate: () => toast("Certificados SSH podem ser adicionados como chaves no formato OpenSSH."),
-  windowsHello: () => toast("As credenciais são protegidas pelo Secret Service/GNOME Keyring do Linux."),
-  fido2: () => toast("Chaves FIDO2 exigem suporte do agente SSH do sistema."),
 
   // Port forwarding
   newForwarding: (type: Forwarding["type"] = "local") => openModal({ type: "forwarding", forwardingType: type }),
@@ -204,7 +201,6 @@ export const actions = {
     if (confirmDelete(snippet.label)) void run(() => mutate("snippets:delete", { id: snippet.id }), "Snippet excluído.");
   },
   newSnippetPackage: () => toast("Use tags para organizar pacotes de snippets nesta versão."),
-  shellHistory: () => toast("O histórico do shell fica no próprio terminal; use ↑ dentro de uma sessão."),
   runSnippet: (snippet: Snippet) => openModal({ type: "snippet-run", snippet }),
   /** Sends the snippet to an open terminal once it is connected. */
   runSnippetInSession: (snippet: Snippet, sessionId: string, initiallyConnected: boolean) =>

@@ -6,11 +6,11 @@ import { actions } from "../actions";
 import { Icon, type IconName } from "../icons/Icon";
 import { useAppState } from "../data/appStore";
 import { clearTerminalBuffer, subscribeTerminalData, terminalBuffer } from "../data/terminalStore";
+import { recordShellCommand, useSessionHistory } from "../data/shellHistory";
 import { TERMINAL_FONTS, TERMINAL_THEMES, terminalSettings, useTerminalSettings, type TerminalTheme } from "../data/terminalSettings";
 import { invoke } from "../platform";
 import { toast } from "../components/Toast";
 import type { TerminalInfo } from "../../../shared/types";
-import { useSyncExternalStore } from "react";
 
 const STATUS_LABEL: Record<TerminalInfo["status"], string> = {
   connecting: "Conectando…",
@@ -20,34 +20,11 @@ const STATUS_LABEL: Record<TerminalInfo["status"], string> = {
 };
 
 /* ---------------------------------------------------------------------------
- * Commands typed per session (client-side history). Only printable characters
- * are accumulated; a carriage return commits the line, any other control
- * character discards it — so the list always matches what was actually typed.
+ * Commands typed per session come from the shared shellHistory store (the
+ * Snippets "Shell History" view lists them too). Only printable characters are
+ * accumulated; a carriage return commits the line, backspace edits it and any
+ * other control character discards it.
  * ------------------------------------------------------------------------- */
-const historyBySession = new Map<string, string[]>();
-const historyListeners = new Set<() => void>();
-function rememberCommand(sessionId: string, line: string) {
-  const trimmed = line.trim();
-  if (!trimmed) return;
-  const list = historyBySession.get(sessionId) ?? [];
-  const next = [...list.filter((item) => item !== trimmed), trimmed].slice(-100);
-  historyBySession.set(sessionId, next);
-  historyListeners.forEach((listener) => listener());
-}
-/** Stable snapshots and subscribe: useSyncExternalStore requires cached references,
- * otherwise an empty history re-renders in a loop (new array every call). */
-const EMPTY_HISTORY: string[] = [];
-function subscribeHistory(listener: () => void) {
-  historyListeners.add(listener);
-  return () => historyListeners.delete(listener);
-}
-function useHistory(sessionId: string): string[] {
-  return useSyncExternalStore(
-    subscribeHistory,
-    () => historyBySession.get(sessionId) ?? EMPTY_HISTORY,
-    () => EMPTY_HISTORY,
-  );
-}
 
 /**
  * Real terminal (xterm.js) bound to a backend session, with the design's side
@@ -106,12 +83,14 @@ function XtermSession({ session, xterm, theme, fontFamily, fontSize, scrollback 
       for (const char of event.data) {
         const code = char.codePointAt(0) ?? 0;
         if (char === "\r" || char === "\n") {
-          rememberCommand(session.id, typed);
+          recordShellCommand(session.id, session.title, typed);
           typed = "";
+        } else if (code === 127 || code === 8) {
+          typed = typed.slice(0, -1); // backspace edits the line being typed
         } else if (code >= 32) {
           typed += char;
-        } else if (code !== 127) {
-          typed = "";
+        } else {
+          typed = ""; // any other control character discards the partial line
         }
       }
     });
@@ -267,7 +246,7 @@ function SnippetsTab({ session }: { session: TerminalInfo }) {
 }
 
 function HistoryTab({ session }: { session: TerminalInfo }) {
-  const history = useHistory(session.id);
+  const history = useSessionHistory(session.id);
   const send = (command: string) => {
     void invoke("terminal:write", { sessionId: session.id, data: command }).catch(() => undefined);
   };

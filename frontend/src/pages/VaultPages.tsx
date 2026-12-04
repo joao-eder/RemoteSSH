@@ -5,7 +5,106 @@ import { CardGrid, EmptyState, SectionTitle, Toolbar, ViewMenu, type ViewMode } 
 import { Icon } from "../icons/Icon";
 import { useAppState } from "../data/appStore";
 import { initializeForwardingStore, useForwardingState } from "../data/forwardingStore";
+import { shellHistory, useShellHistory, type ShellHistoryEntry } from "../data/shellHistory";
+import { activeTab } from "../data/terminalStore";
+import { invoke } from "../platform";
 import { openModal } from "../data/uiStore";
+import { toast } from "../components/Toast";
+
+const commandTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+/** Writes the command into the active terminal WITHOUT executing it: the user
+ * reviews the line and presses Enter (safer than auto-running). */
+function insertInActiveTerminal(command: string) {
+  const sessionId = activeTab();
+  if (sessionId === "hosts") {
+    toast("Abra um terminal para inserir o comando.", true);
+    return;
+  }
+  invoke("terminal:write", { sessionId, data: command })
+    .then(() => toast("Comando inserido no terminal ativo — Enter para executar."))
+    .catch((error) => toast(error instanceof Error ? error.message : String(error), true));
+}
+
+function copyCommand(command: string) {
+  navigator.clipboard
+    .writeText(command)
+    .then(() => toast("Comando copiado."))
+    .catch(() => toast("Não foi possível copiar.", true));
+}
+
+/** The Snippets screen's "Shell History" view: commands typed in terminal tabs,
+ * newest first, with reuse/copy/delete per line (local only, no cloud). */
+function ShellHistoryView({ query }: { query: string }) {
+  const entries = useShellHistory();
+  const q = query.trim().toLowerCase();
+  const visible = q ? entries.filter((entry) => `${entry.command} ${entry.sessionTitle}`.toLowerCase().includes(q)) : [...entries].reverse();
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pt-[19px] pr-[27px] pb-8 pl-8">
+      <div className="flex items-center gap-4">
+        <SectionTitle>Shell History</SectionTitle>
+        {entries.length > 0 && (
+          <button
+            onClick={() => window.confirm("Limpar todo o histórico de comandos?") && shellHistory.clear()}
+            className="rounded-md px-2 py-1 text-xs text-fg-secondary hover:bg-hover hover:text-fg"
+          >
+            Limpar histórico
+          </button>
+        )}
+      </div>
+      {visible.length === 0 ? (
+        <EmptyState icon="clock" title="No history yet" description="Commands you type in terminal tabs appear here, saved only on this machine." />
+      ) : (
+        <div className="flex flex-col gap-[9px]">
+          {visible.map((entry) => (
+            <HistoryRow key={entry.id} entry={entry} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HistoryRow({ entry }: { entry: ShellHistoryEntry }) {
+  return (
+    <div className="group flex min-w-0 cursor-default items-center gap-[11px] rounded-[10px] bg-surface pr-2 pl-2 hover:bg-card-hover">
+      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg bg-accent">
+        <Icon name="clock" size={20} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-mono text-sm leading-5">{entry.command}</span>
+        <span className="truncate text-xs leading-4 text-fg-card-sub">
+          {entry.sessionTitle || "terminal"} · {entry.at ? commandTime.format(new Date(entry.at)) : ""}
+        </span>
+      </span>
+      <button
+        aria-label={`Inserir no terminal: ${entry.command}`}
+        title="Inserir no terminal ativo (não executa)"
+        onClick={() => insertInActiveTerminal(entry.command)}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-secondary opacity-0 group-hover:opacity-100 hover:bg-input hover:text-fg"
+      >
+        <Icon name="rocket" size={16} />
+      </button>
+      <button
+        aria-label={`Copiar: ${entry.command}`}
+        title="Copiar"
+        onClick={() => copyCommand(entry.command)}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-secondary opacity-0 group-hover:opacity-100 hover:bg-input hover:text-fg"
+      >
+        <Icon name="copy" size={16} />
+      </button>
+      <button
+        aria-label={`Excluir do histórico: ${entry.command}`}
+        title="Excluir do histórico"
+        onClick={() => shellHistory.remove(entry.id)}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-secondary opacity-0 group-hover:opacity-100 hover:bg-input hover:text-[#f2a0a0]"
+      >
+        <Icon name="trash" size={16} />
+      </button>
+    </div>
+  );
+}
 
 function useView() {
   return useState<ViewMode>("grid");
@@ -40,9 +139,6 @@ export function KeychainPage() {
           ]}
           onMenuSelect={(id) => (id === "generate" ? actions.generateKey() : actions.importKey())}
         />
-        <GhostButton icon="certificate" label="Certificate" onClick={actions.newCertificate} />
-        <GhostButton icon="hello" label="Windows Hello" onClick={actions.windowsHello} />
-        <GhostButton icon="fido" label="FIDO2" onClick={actions.fido2} />
         {searchOpen && <SearchInput value={query} onChange={setQuery} placeholder="Filtrar credenciais…" />}
         <button aria-label="Buscar" onClick={() => setSearchOpen((o) => !o)} className={`flex h-7 w-8 items-center justify-center rounded-md hover:bg-hover ${searchOpen ? "bg-hover" : "text-fg"}`}>
           <Icon name="search" size={18} />
@@ -169,13 +265,14 @@ export function PortForwardingPage() {
 export function SnippetsPage() {
   const [view, setView] = useView();
   const [query, setQuery] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
   const { state } = useAppState();
   const q = query.trim().toLowerCase();
   const snippets = state.snippets.filter((s) => `${s.label} ${s.command} ${s.tags.join(" ")}`.toLowerCase().includes(q));
 
   return (
     <>
-      <Toolbar right={<ViewMenu view={view} onView={setView} />}>
+      <Toolbar right={showHistory ? undefined : <ViewMenu view={view} onView={setView} />}>
         <SplitButton
           label="New snippet"
           onClick={actions.newSnippet}
@@ -185,10 +282,12 @@ export function SnippetsPage() {
           ]}
           onMenuSelect={(id) => (id === "package" ? actions.newSnippetPackage() : actions.newSnippet())}
         />
-        <GhostButton icon="clock" label="Shell History" onClick={actions.shellHistory} />
-        <SearchInput value={query} onChange={setQuery} placeholder="Filtrar snippets…" />
+        <GhostButton icon="clock" label="Shell History" className={showHistory ? "bg-hover" : ""} onClick={() => setShowHistory((o) => !o)} />
+        <SearchInput value={query} onChange={setQuery} placeholder={showHistory ? "Filtrar comandos…" : "Filtrar snippets…"} />
       </Toolbar>
-      {snippets.length > 0 ? (
+      {showHistory ? (
+        <ShellHistoryView query={query} />
+      ) : snippets.length > 0 ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pt-[19px] pr-[27px] pb-8 pl-8">
           <SectionTitle>Snippets</SectionTitle>
           <CardGrid view={view}>
