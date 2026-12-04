@@ -51,6 +51,7 @@
   /* accent */
   --color-accent: #143022; /* = brand dark green */
   --color-accent-hover: #1c4230;
+  --color-accent-ring: #317039; /* = brand green: selected card, stepper, focus */
   --color-accent-light: #f8edd9; /* = brand cream: saved log, unsaved-file dot */
 
   /* OS badges */
@@ -65,6 +66,7 @@
   --color-menu-hover: #2e2e2e;
 
   --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5);
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
 }
 
 html,
@@ -93,25 +95,22 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
-  cursor: default;
+/* menus/popovers fade in like the desktop app */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+[role="menu"] {
+  animation: pop-in 120ms ease-out;
 }
 
-input,
-textarea {
-  user-select: text;
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
 }
-
-select option {
-  background: var(--color-input);
-  color: var(--color-fg);
-}
-
-.xterm {
-  height: 100%;
-  padding: 12px;
-}
-
-.xterm-viewport {
-  scrollbar-width: thin;
+.caret {
+  animation: blink 1s step-end infinite;
 }

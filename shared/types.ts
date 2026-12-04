@@ -20,8 +20,12 @@ export type Host = {
   credentialId?: string;
   jumpHostId?: string;
   startupSnippetId?: string;
-  /** Enables legacy SSH algorithms (old network equipment). */
+  /** Enables legacy SSH algorithms (old network equipment). Defaults to true when absent. */
   legacyAlgorithms?: boolean;
+  /** Requests SSH agent forwarding after connecting. */
+  agentForwarding?: boolean;
+  /** Backspace byte sent to the server. Default keeps the terminal standard (DEL). */
+  backspace?: "default" | "ctrl-h" | "delete";
   createdAt: string;
   updatedAt: string;
 };
@@ -118,11 +122,20 @@ export type AppState = {
 };
 
 export type TerminalKind = "ssh" | "local" | "telnet" | "serial";
+export type SerialFlowControl = "none" | "hardware" | "software";
+export type SerialOpenOptions = {
+  path: string;
+  baudRate: number;
+  dataBits?: 5 | 6 | 7 | 8;
+  parity?: "none" | "even" | "odd";
+  stopBits?: 1 | 2;
+  flowControl?: SerialFlowControl;
+};
 export type TerminalOpenInput = {
   kind: TerminalKind;
   hostId?: string;
   target?: string;
-  serial?: { path: string; baudRate: number };
+  serial?: SerialOpenOptions;
 };
 export type TerminalInfo = {
   id: string;

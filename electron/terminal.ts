@@ -66,6 +66,53 @@ function validateSize(cols: number, rows: number): void {
   }
 }
 
+/** Validated serial configuration, ready for the serialport constructor. */
+type SerialOpenConfig = {
+  path: string;
+  baudRate: number;
+  dataBits: 5 | 6 | 7 | 8;
+  parity: "none" | "even" | "odd";
+  stopBits: 1 | 2;
+  rtscts: boolean;
+  xon: boolean;
+  xoff: boolean;
+};
+
+/** Validates the serial input and maps flow control to the serialport option names. */
+function serialPortOptions(input: TerminalOpenInput["serial"] & object): SerialOpenConfig {
+  const path = requiredString(input.path, "Porta serial", 256);
+  const baudRate = input.baudRate;
+  if (!Number.isInteger(baudRate) || baudRate < 300 || baudRate > 12_000_000) throw new Error("Baud rate inválido.");
+  const dataBits = input.dataBits ?? 8;
+  if (![5, 6, 7, 8].includes(dataBits)) throw new Error("Data bits inválido; use 5, 6, 7 ou 8.");
+  const parity = input.parity ?? "none";
+  if (parity !== "none" && parity !== "even" && parity !== "odd") throw new Error("Paridade inválida; use none, even ou odd.");
+  const stopBits = input.stopBits ?? 1;
+  if (stopBits !== 1 && stopBits !== 2) throw new Error("Stop bits inválido; use 1 ou 2.");
+  const flowControl = input.flowControl ?? "none";
+  if (flowControl !== "none" && flowControl !== "hardware" && flowControl !== "software") {
+    throw new Error("Flow control inválido; use none, hardware ou software.");
+  }
+  return {
+    path, baudRate, dataBits, parity, stopBits,
+    rtscts: flowControl === "hardware",
+    xon: flowControl === "software",
+    xoff: flowControl === "software",
+  };
+}
+
+/** Real serial ports offered in the Serial form (empty when the native module is unavailable). */
+async function listSerialPorts(): Promise<string[]> {
+  let serialport: typeof import("serialport");
+  try {
+    serialport = require("serialport") as typeof import("serialport");
+  } catch {
+    return [];
+  }
+  const ports = await serialport.SerialPort.list();
+  return ports.map((port) => port.path).sort();
+}
+
 /** Minimal Telnet option negotiation; terminal bytes are separated from IAC commands. */
 class TelnetFilter {
   private pending = Buffer.alloc(0);
@@ -224,7 +271,13 @@ export class TerminalManager {
     stream.on("data", (data: Buffer) => this.data(session, data.toString("utf8")));
     stream.stderr.on("data", (data: Buffer) => this.data(session, data.toString("utf8")));
     stream.on("close", () => { void this.finish(session); });
-    session.write = (data) => { stream.write(data); };
+    const backspace = active.host.backspace ?? "default";
+    session.write = (data) => {
+      let payload = data;
+      if (backspace === "ctrl-h") payload = payload.replace(/\x7f/g, "\x08");
+      else if (backspace === "delete") payload = payload.replace(/\x08/g, "\x7f");
+      stream.write(payload);
+    };
     session.resize = (cols, rows) => stream.setWindow(rows, cols, 0, 0);
     session.disconnect = () => { stream.end(); active.close(); };
     this.connected(session);
@@ -304,7 +357,8 @@ export class TerminalManager {
     } catch (error) {
       throw new Error(`SerialPort nativo indisponível; faça o rebuild para Electron. ${errorMessage(error)}`);
     }
-    const serial = new SerialPortClass({ ...input.serial, autoOpen: false });
+    const options = serialPortOptions(input.serial);
+    const serial = new SerialPortClass({ ...options, autoOpen: false });
     serial.on("data", (data: Buffer) => this.data(session, data.toString("utf8")));
     serial.on("error", (error) => this.fail(session, error));
     serial.on("close", () => { void this.finish(session); });
@@ -351,6 +405,11 @@ export class TerminalManager {
     const session = this.sessions.get(requiredString(sessionId, "ID da sessão", 128));
     if (!session) throw new Error("Sessão de terminal não encontrada ou já fechada.");
     return session;
+  }
+
+  /** Real serial ports offered in the Serial form. */
+  listSerialPorts(): Promise<string[]> {
+    return listSerialPorts();
   }
 
   getSshClient(sessionId: string): Client {

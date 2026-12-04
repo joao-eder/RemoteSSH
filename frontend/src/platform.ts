@@ -56,6 +56,7 @@ type RemoteSSHBridge = {
     resize(input: { sessionId: string; cols: number; rows: number }): Promise<unknown>;
     close(sessionId: string): Promise<unknown>;
   };
+  serial: { list(): Promise<string[]> };
   sftp: {
     open(input: { sessionId: string }): Promise<{ sessionId: string }>;
     list(input: { sessionId: string; path: string }): Promise<SftpEntry[]>;
@@ -141,6 +142,7 @@ async function call(channel: string, payload: unknown): Promise<unknown> {
     case "terminal:write": return api.terminal.write(payload as { sessionId: string; data: string });
     case "terminal:resize": return api.terminal.resize(payload as { sessionId: string; cols: number; rows: number });
     case "terminal:close": return api.terminal.close(argument(p.sessionId, "id da sessão"));
+    case "serial:ports": return api.serial.list();
     case "sftp:open": return api.sftp.open({ sessionId: argument(p.sessionId, "id da sessão SSH") });
     case "sftp:list": return api.sftp.list(payload as { sessionId: string; path: string });
     case "sftp:mkdir": return api.sftp.mkdir(payload as { sessionId: string; path: string });

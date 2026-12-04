@@ -110,13 +110,18 @@ export class SshConnector {
 
   private async connectionConfig(host: Host): Promise<ConnectConfig> {
     let username = host.username;
+    // Legacy algorithms are the default (undefined counts as enabled): field
+    // equipment rarely negotiates the modern ssh2 defaults. Opt out with false.
+    const legacy = host.legacyAlgorithms !== false;
     const config: ConnectConfig = {
       username,
-      readyTimeout: host.legacyAlgorithms ? 30_000 : 20_000,
+      readyTimeout: legacy ? 30_000 : 20_000,
       keepaliveInterval: 15_000,
       keepaliveCountMax: 3,
     };
-    if (host.legacyAlgorithms) config.algorithms = LEGACY_ALGORITHMS;
+    if (legacy) config.algorithms = LEGACY_ALGORITHMS;
+    // ssh2 enables OpenSSH agent forwarding for the whole connection via ConnectConfig
+    if (host.agentForwarding) config.agentForward = true;
     if (host.credentialId) {
       const credential = this.store.get().credentials.find((item) => item.id === host.credentialId);
       if (!credential) throw new Error("A credencial associada ao host não existe mais.");

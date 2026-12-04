@@ -63,7 +63,13 @@ function normalizeHost(input: Partial<Host>, current?: Host): Host {
     port: port(input.port, current?.port ?? (protocol === "telnet" ? 23 : 22)),
     protocol,
     username: optionalString(input.username ?? current?.username, "Usuário", 256) ?? "",
-    legacyAlgorithms: changed(input, "legacyAlgorithms") ? Boolean(input.legacyAlgorithms) : current?.legacyAlgorithms ?? false,
+    // Legacy algorithms are the default: most field equipment (switches,
+    // routers, appliances) does not negotiate the modern ssh2 defaults.
+    legacyAlgorithms: changed(input, "legacyAlgorithms") ? Boolean(input.legacyAlgorithms) : current?.legacyAlgorithms ?? true,
+    agentForwarding: changed(input, "agentForwarding") ? Boolean(input.agentForwarding) : current?.agentForwarding ?? false,
+    backspace: changed(input, "backspace")
+      ? input.backspace === "ctrl-h" || input.backspace === "delete" ? input.backspace : "default"
+      : current?.backspace ?? "default",
     groupPath,
     tags: input.tags === undefined ? current?.tags ?? [] : stringArray(input.tags),
     credentialId,
@@ -323,6 +329,7 @@ export function registerIpc(services: Services): void {
   handle("terminal:write", async (_event, payload) => { await terminal.write(payload); return OK; });
   handle("terminal:resize", (_event, payload) => { terminal.resize(payload); return OK; });
   handle("terminal:close", async (_event, payload) => { await terminal.close(payload); return OK; });
+  handle("serial:ports", () => terminal.listSerialPorts());
   handle("sftp:open", (_event, payload) => sftp.open(payload));
   handle("sftp:list", (_event, payload) => sftp.list(payload as never));
   handle("sftp:mkdir", (_event, payload) => sftp.mkdir(payload as never));

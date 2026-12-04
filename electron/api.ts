@@ -59,6 +59,7 @@ export interface RemoteSSHApi {
     resize(input: { sessionId: string; cols: number; rows: number }): Promise<OperationResult>;
     close(sessionId: string): Promise<OperationResult>;
   };
+  serial: { list(): Promise<string[]> };
   sftp: {
     open(input: { sessionId: string }): Promise<{ sessionId: string }>;
     list(input: { sessionId: string; path: string }): Promise<SftpEntry[]>;

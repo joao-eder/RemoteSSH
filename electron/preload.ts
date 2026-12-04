@@ -38,6 +38,7 @@ const api: RemoteSSHApi = {
     write: (input) => invoke("terminal:write", input),
     resize: (input) => invoke("terminal:resize", input), close: (sessionId) => invoke("terminal:close", sessionId),
   },
+  serial: { list: () => invoke("serial:ports") },
   sftp: {
     open: (input) => invoke("sftp:open", input), list: (input) => invoke("sftp:list", input),
     mkdir: (input) => invoke("sftp:mkdir", input), delete: (input) => invoke("sftp:delete", input),

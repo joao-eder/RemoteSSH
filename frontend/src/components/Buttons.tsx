@@ -1,4 +1,4 @@
-import { useRef, useState, type ButtonHTMLAttributes } from "react";
+import { useRef, useState, type ButtonHTMLAttributes, type Ref } from "react";
 import { Icon, type IconName } from "../icons/Icon";
 import { Popover } from "./Popover";
 
@@ -51,7 +51,7 @@ export function SplitButton({ label, onClick, menu, onMenuSelect }: SplitProps) 
         onClick={() => setOpen((o) => !o)}
         className={`flex h-7 w-[30px] items-center justify-center rounded-r-md hover:bg-input ${open ? "bg-input" : "bg-button"}`}
       >
-        <Icon name="chevron-down" size={16} />
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={16} />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={chevron} className="top-[calc(100%+6px)] left-0">
         <Dropdown
@@ -90,9 +90,10 @@ export function SecondaryButton({ label, className = "", ...rest }: ButtonHTMLAt
 type IconBtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; label: string; active?: boolean };
 
 /** Square toolbar icon (search, grid/list view, tags). `label` is the tooltip / aria-label. */
-export function IconButton({ icon, label, active, className = "", ...rest }: IconBtnProps) {
+export function IconButton({ icon, label, active, className = "", ref, ...rest }: IconBtnProps & { ref?: Ref<HTMLButtonElement> }) {
   return (
     <button
+      ref={ref}
       {...rest}
       title={label}
       aria-label={label}
