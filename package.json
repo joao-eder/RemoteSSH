@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "RemoteSSH desktop para Linux",
+  "author": "joao-eder <178027019+joao-eder@users.noreply.github.com>",
   "type": "commonjs",
   "main": "dist/electron/main.js",
   "scripts": {
@@ -12,8 +13,7 @@
   "test:frontend": "npm --prefix frontend test",
     "dev": "npm run build:electron && concurrently --kill-others --names frontend,electron \"npm --prefix frontend run dev -- --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "build": "npm run typecheck && npm run build:electron && npm --prefix frontend run build",
-    "dist": "npm run build && electron-builder --linux flatpak",
-    "dist:deb": "npm run build && electron-builder --linux deb",
+    "dist": "npm run build && electron-builder --linux deb",
     "flatpak-build": "bash scripts/flatpak-build.sh"
   },
   "dependencies": {
@@ -52,7 +52,7 @@
     "linux": {
       "target": [
         {
-          "target": "flatpak",
+          "target": "deb",
           "arch": ["x64"]
         }
       ],
@@ -60,31 +60,7 @@
       "executableName": "remotessh",
       "icon": "flatpak/com.remotessh.RemoteSSH.svg",
       "synopsis": "Cliente SSH, SFTP e terminais remotos",
-      "description": "Cliente desktop Linux para SSH, SFTP, Telnet, serial e encaminhamento de portas.",
-      "desktop": {
-        "Name": "RemoteSSH",
-        "Comment": "Cliente SSH, SFTP e terminais remotos",
-        "Categories": "Network;RemoteAccess;Development;",
-        "StartupWMClass": "remotessh"
-      }
-    },
-    "flatpak": {
-      "runtime": "org.freedesktop.Platform",
-      "runtimeVersion": "26.08",
-      "sdk": "org.freedesktop.Sdk",
-      "base": "org.electronjs.Electron2.BaseApp",
-      "baseVersion": "26.08",
-      "useWaylandFlags": true,
-      "finishArgs": [
-        "--share=ipc",
-        "--share=network",
-        "--socket=wayland",
-        "--socket=fallback-x11",
-        "--device=dri",
-        "--device=all",
-        "--talk-name=org.freedesktop.secrets",
-        "--env=GDK_USE_PORTAL=1"
-      ]
+      "description": "Cliente desktop Linux para SSH, SFTP, Telnet, serial e encaminhamento de portas."
     }
   }
 }
