@@ -252,13 +252,29 @@ export class ForwardingManager {
     this.running.delete(forwardingId);
     if (running.tcpListener) running.ssh.client.removeListener("tcp connection", running.tcpListener);
     if (running.forwarding.type === "remote") {
+      // unforwardIn never answers when the SSH connection is already gone;
+      // give up after a short deadline so stop() cannot hang the caller or the quit.
       await new Promise<void>((resolve) => {
-        running.ssh.client.unforwardIn(running.forwarding.bindAddress, running.forwarding.bindPort, () => resolve());
+        const timer = setTimeout(resolve, 3_000);
+        timer.unref();
+        running.ssh.client.unforwardIn(running.forwarding.bindAddress, running.forwarding.bindPort, () => {
+          clearTimeout(timer);
+          resolve();
+        });
       });
     }
-    if (running.server) await new Promise<void>((resolve) => running.server?.close(() => resolve()));
+    // Destroy the open sockets BEFORE waiting for close(): server.close()'s
+    // callback only fires once every existing connection ends, so keep-alive
+    // clients (e.g. a browser using the SOCKS proxy) would hang stop(),
+    // forwardings:delete and the before-quit cleanup forever.
     for (const socket of running.sockets) socket.destroy();
     running.sockets.clear();
+    if (running.server) {
+      const server = running.server;
+      // available on newer Node; the tracked sockets above already cover older ones
+      (server as net.Server & { closeAllConnections?: () => void }).closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
     running.ssh.close();
     this.emitStatus({ id: forwardingId, active: false });
     return { ok: true };

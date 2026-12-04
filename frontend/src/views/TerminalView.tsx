@@ -34,15 +34,18 @@ function rememberCommand(sessionId: string, line: string) {
   historyBySession.set(sessionId, next);
   historyListeners.forEach((listener) => listener());
 }
+/** Stable snapshots and subscribe: useSyncExternalStore requires cached references,
+ * otherwise an empty history re-renders in a loop (new array every call). */
+const EMPTY_HISTORY: string[] = [];
+function subscribeHistory(listener: () => void) {
+  historyListeners.add(listener);
+  return () => historyListeners.delete(listener);
+}
 function useHistory(sessionId: string): string[] {
-  const empty: string[] = [];
   return useSyncExternalStore(
-    (listener) => {
-      historyListeners.add(listener);
-      return () => historyListeners.delete(listener);
-    },
-    () => historyBySession.get(sessionId) ?? empty,
-    () => empty,
+    subscribeHistory,
+    () => historyBySession.get(sessionId) ?? EMPTY_HISTORY,
+    () => EMPTY_HISTORY,
   );
 }
 
@@ -52,12 +55,12 @@ function useHistory(sessionId: string): string[] {
  * and appearance (theme, font, size).
  */
 export function TerminalView({ session, panelOpen }: { session: TerminalInfo; panelOpen: boolean }) {
-  const { theme, fontFamily, fontSize } = useTerminalSettings();
+  const { theme, fontFamily, fontSize, scrollback } = useTerminalSettings();
   const xterm = useRef<Terminal | null>(null);
   return (
     <div className="flex min-h-0 flex-1 flex-col" style={{ background: theme.background }}>
       <div className="relative min-h-0 flex-1">
-        <XtermSession key={session.id} session={session} xterm={xterm} theme={theme} fontFamily={fontFamily} fontSize={fontSize} />
+        <XtermSession key={session.id} session={session} xterm={xterm} theme={theme} fontFamily={fontFamily} fontSize={fontSize} scrollback={scrollback} />
         {session.status === "connecting" && (
           <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-md bg-black/60 px-3 py-1.5 text-xs text-fg">
             <span className="h-2 w-2 animate-pulse rounded-full bg-[#d1b878]" />
@@ -75,7 +78,7 @@ export function TerminalView({ session, panelOpen }: { session: TerminalInfo; pa
   );
 }
 
-function XtermSession({ session, xterm, theme, fontFamily, fontSize }: { session: TerminalInfo; xterm: React.RefObject<Terminal | null>; theme: TerminalTheme; fontFamily: string; fontSize: number }) {
+function XtermSession({ session, xterm, theme, fontFamily, fontSize, scrollback }: { session: TerminalInfo; xterm: React.RefObject<Terminal | null>; theme: TerminalTheme; fontFamily: string; fontSize: number; scrollback: number }) {
   const container = useRef<HTMLDivElement>(null);
   const fit = useRef<FitAddon | null>(null);
 
@@ -85,7 +88,7 @@ function XtermSession({ session, xterm, theme, fontFamily, fontSize }: { session
       allowProposedApi: true,
       cursorBlink: true,
       cursorStyle: "bar",
-      scrollback: 10_000,
+      scrollback, // creation-only: xterm cannot resize the buffer live; applied on the next tab
     });
     const fitAddon = new FitAddon();
     terminal.loadAddon(fitAddon);

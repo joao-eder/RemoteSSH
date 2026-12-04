@@ -15,6 +15,9 @@ import { errorMessage } from "./utils";
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 // Headless verification mode: exits 0 once the window finished loading (used by CI).
 const SMOKE_TEST = process.argv.includes("--smoke");
+// Test hook (E2E): isolated profile directory so automated runs never touch the
+// user's real hosts/credentials. Must run before the app is ready.
+if (process.env.REMOTESSH_USER_DATA) app.setPath("userData", process.env.REMOTESSH_USER_DATA);
 const PRODUCTION_CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:", "img-src 'self' data:", "connect-src 'none'",

@@ -11,6 +11,7 @@
     "typecheck": "tsc -p electron/tsconfig.json --noEmit",
   "test": "vitest run",
   "test:frontend": "npm --prefix frontend test",
+  "test:e2e": "vitest run --config e2e/vitest.config.mts",
     "dev": "npm run build:electron && concurrently --kill-others --names frontend,electron \"npm --prefix frontend run dev -- --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "build": "npm run typecheck && npm run build:electron && npm --prefix frontend run build",
     "dist": "npm run build && electron-builder --linux deb",
@@ -28,6 +29,7 @@
     "cross-env": "^10.1.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
+    "playwright-core": "^1.56.1",
     "typescript": "^7.0.2",
     "vitest": "^4.1.0",
     "wait-on": "^9.5.1"

@@ -255,6 +255,9 @@ export class TerminalManager {
       return;
     }
     session.ssh = active;
+    // closes the client (and the jump chain) even if opening the shell channel
+    // fails below — finish() runs this default before the full version is set
+    session.disconnect = () => { active.close(); };
     active.onError((error) => { void this.fail(session, error); });
     active.client.on("close", () => { void this.finish(session); });
     const stream = await new Promise<ClientChannel>((resolve, reject) => {

@@ -118,6 +118,14 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
   const passwordCredential = freshHost?.credentialId ? state.credentials.find((c) => c.id === freshHost.credentialId && c.type === "password") : undefined;
   const linkedCredential = freshHost?.credentialId ? state.credentials.find((c) => c.id === freshHost.credentialId) : undefined;
 
+  // Keeps draft.credentialId in sync with what the backend has: savePassword
+  // links/unlinks credentials outside this draft, and a stale id here would make
+  // the next auto-save clear the link (or fail on a removed credential).
+  const linkedCredentialId = freshHost?.credentialId ?? "";
+  useEffect(() => {
+    setDraft((current) => (current.credentialId === linkedCredentialId ? current : { ...current, credentialId: linkedCredentialId }));
+  }, [linkedCredentialId]);
+
   // pending password, flushed when the panel closes or switches host
   const pending = useRef<{ host?: Host; password: string }>({ password: "" });
   pending.current = { host: freshHost, password };
@@ -163,9 +171,17 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
     }
   };
 
+  /** The persisted host record, even when the pending snapshot predates the
+   * last auto-save (typing a password right after the address, then blurring,
+   * must not silently drop it while `pending.current.host` is still undefined). */
+  const savedHostRef = () => {
+    const hostId = createdId ?? host?.id;
+    return hostId ? getAppState().hosts.find((item) => item.id === hostId) : undefined;
+  };
+
   /** Sends the typed password once (blur, Enter or Connect) and empties the field. */
   const commitPassword = (target?: Host) => {
-    const hostTarget = target ?? pending.current.host;
+    const hostTarget = target ?? pending.current.host ?? savedHostRef();
     const value = pending.current.password.trim();
     if (!value || !hostTarget) return;
     void actions.savePassword(hostTarget, value);
@@ -186,15 +202,20 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
   useEffect(
     () => () => {
       const p = pending.current;
-      if (p.host && p.password.trim()) void actions.savePassword(p.host, p.password);
+      const target = p.host ?? savedHostRef();
+      if (target && p.password.trim()) void actions.savePassword(target, p.password);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
   const close = () => {
     window.clearTimeout(timer.current);
     const p = pending.current;
-    if (p.host && p.password.trim()) void actions.savePassword(p.host, p.password);
+    const target = p.host ?? savedHostRef();
+    if (target && p.password.trim()) void actions.savePassword(target, p.password);
+    // the unmount cleanup must not repeat the commit
+    pending.current = { host: p.host, password: "" };
     // a brand-new host whose fields were cleared again is removed instead of saved empty
     if (createdId && !draftRef.current.address.trim() && !draftRef.current.label.trim()) {
       void mutate("hosts:delete", { id: createdId }).catch(() => undefined);
@@ -205,16 +226,16 @@ export function HostDetails({ host, isNew, onCreated, onClose }: { host?: Host; 
   const connect = async () => {
     window.clearTimeout(timer.current);
     const savedHost = await persist();
+    // persist() already showed the error inline; connecting with stale data
+    // would open a session different from what the panel shows
+    if (!savedHost) return;
     if (password.trim()) {
-      const target = savedHost ?? (createdId ? getAppState().hosts.find((item) => item.id === createdId) : undefined);
-      if (target) await actions.savePassword(target, password);
+      await actions.savePassword(savedHost, password);
       setPassword("");
       setShowPassword(false);
     }
-    const targetId = savedHost?.id ?? host?.id;
-    const target = targetId ? getAppState().hosts.find((item) => item.id === targetId) : undefined;
+    const target = getAppState().hosts.find((item) => item.id === savedHost.id);
     if (target) actions.connectHost(target);
-    else if (draftRef.current.address.trim()) actions.quickConnect(draftRef.current.address.trim());
   };
 
   return (

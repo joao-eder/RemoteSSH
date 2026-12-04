@@ -30,22 +30,30 @@ export const TERMINAL_THEMES: TerminalTheme[] = [
 
 export const TERMINAL_FONTS = ["DejaVu Sans Mono", "Liberation Mono", "Cascadia Mono", "Consolas", "Courier New", "monospace"];
 
-type State = { themeId: string; fontFamily: string; fontSize: number };
-const DEFAULTS: State = { themeId: "ratp-dark", fontFamily: TERMINAL_FONTS[0], fontSize: 14 };
+type State = { themeId: string; fontFamily: string; fontSize: number; scrollback: number };
+const DEFAULTS: State = { themeId: "ratp-dark", fontFamily: TERMINAL_FONTS[0], fontSize: 14, scrollback: 10_000 };
 let state: State = loadState();
 const listeners = new Set<() => void>();
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Turns anything read back from storage into a valid state (never throws). */
+export function sanitizeState(parsed: Partial<State>): State {
+  const fontSize = Number(parsed.fontSize);
+  const scrollback = Number(parsed.scrollback);
+  return {
+    themeId: TERMINAL_THEMES.some((t) => t.id === parsed.themeId) ? parsed.themeId! : DEFAULTS.themeId,
+    fontFamily: typeof parsed.fontFamily === "string" && parsed.fontFamily ? parsed.fontFamily : DEFAULTS.fontFamily,
+    fontSize: Number.isInteger(fontSize) ? clamp(fontSize, 10, 24) : DEFAULTS.fontSize,
+    scrollback: Number.isInteger(scrollback) ? clamp(scrollback, 100, 100_000) : DEFAULTS.scrollback,
+  };
+}
 
 function loadState(): State {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    const parsed = JSON.parse(raw) as Partial<State>;
-    const fontSize = Number(parsed.fontSize);
-    return {
-      themeId: TERMINAL_THEMES.some((t) => t.id === parsed.themeId) ? parsed.themeId! : DEFAULTS.themeId,
-      fontFamily: typeof parsed.fontFamily === "string" && parsed.fontFamily ? parsed.fontFamily : DEFAULTS.fontFamily,
-      fontSize: Number.isInteger(fontSize) ? Math.min(24, Math.max(10, fontSize)) : DEFAULTS.fontSize,
-    };
+    return sanitizeState(JSON.parse(raw) as Partial<State>);
   } catch {
     return DEFAULTS;
   }
@@ -58,7 +66,10 @@ export const terminalSettings = {
     return () => listeners.delete(l);
   },
   set(p: Partial<State>) {
-    state = { ...state, ...p, fontSize: Math.min(24, Math.max(10, p.fontSize ?? state.fontSize)) };
+    const next = { ...state, ...p };
+    next.fontSize = clamp(Math.round(next.fontSize), 10, 24);
+    next.scrollback = clamp(Math.round(next.scrollback), 100, 100_000);
+    state = next;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {

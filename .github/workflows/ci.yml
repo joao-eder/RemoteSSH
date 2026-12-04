@@ -38,3 +38,6 @@ jobs:
 
       - name: Smoke test — Electron starts and loads the window under Xvfb
         run: xvfb-run -a npx electron . --smoke --no-sandbox --disable-gpu
+
+      - name: E2E — real Electron flows under Xvfb (isolated profile)
+        run: xvfb-run -a npm run test:e2e
