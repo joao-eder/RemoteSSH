@@ -1,0 +1,52 @@
+id: com.remotessh.RemoteSSH
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: remotessh
+separate-locales: false
+
+finish-args:
+  # Electron/Chromium and hardware-accelerated rendering.
+  - --share=ipc
+  - --device=dri
+  - --socket=wayland
+  - --socket=fallback-x11
+  # SSH, Telnet, SOCKS and remote forwarding.
+  - --share=network
+  # Flatpak has no narrower ttyUSB/ttyACM grant; this also enables serial devices.
+  - --device=all
+  # Fallback for GNOME Keyring/KWallet. The async Secret Portal needs no talk-name.
+  - --talk-name=org.freedesktop.secrets
+  # Native GTK open/save dialogs use document portals; no host filesystem grant.
+  - --env=GDK_USE_PORTAL=1
+
+modules:
+  - name: remotessh
+    buildsystem: simple
+    build-commands:
+      - mkdir -p "$FLATPAK_DEST/lib/remotessh"
+      - cp -a unpacked/. "$FLATPAK_DEST/lib/remotessh/"
+      - install -Dm755 remotessh.sh "$FLATPAK_DEST/bin/remotessh"
+      - install -Dm644 com.remotessh.RemoteSSH.desktop "$FLATPAK_DEST/share/applications/com.remotessh.RemoteSSH.desktop"
+      - install -Dm644 com.remotessh.RemoteSSH.metainfo.xml "$FLATPAK_DEST/share/metainfo/com.remotessh.RemoteSSH.metainfo.xml"
+      - install -Dm644 com.remotessh.RemoteSSH.svg "$FLATPAK_DEST/share/icons/hicolor/scalable/apps/com.remotessh.RemoteSSH.svg"
+      - install -Dm644 LICENSE "$FLATPAK_DEST/share/licenses/com.remotessh.RemoteSSH/LICENSE"
+    sources:
+      # Produced reproducibly from package-lock.json by scripts/flatpak-build.sh.
+      - type: dir
+        path: ../release/linux-unpacked
+        dest: unpacked
+      - type: script
+        dest-filename: remotessh.sh
+        commands:
+          - exec zypak-wrapper.sh /app/lib/remotessh/remotessh "$@"
+      - type: file
+        path: com.remotessh.RemoteSSH.desktop
+      - type: file
+        path: com.remotessh.RemoteSSH.metainfo.xml
+      - type: file
+        path: com.remotessh.RemoteSSH.svg
+      - type: file
+        path: LICENSE

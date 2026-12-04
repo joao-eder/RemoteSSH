@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.remotessh.RemoteSSH</id>
+  <name>RemoteSSH</name>
+  <summary>Cliente SSH, SFTP e terminais remotos</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer_name>RemoteSSH contributors</developer_name>
+  <description>
+    <p>Gerencie hosts e credenciais, abra terminais SSH, locais, Telnet e seriais, transfira arquivos por SFTP e crie encaminhamentos de porta.</p>
+    <p>Chaves de host são verificadas antes da autenticação. Senhas e chaves privadas são cifradas pelo mecanismo seguro do Linux, sem fallback em texto puro.</p>
+  </description>
+  <launchable type="desktop-id">com.remotessh.RemoteSSH.desktop</launchable>
+  <provides><binary>remotessh</binary></provides>
+  <categories><category>Network</category><category>RemoteAccess</category><category>Development</category></categories>
+  <releases><release version="0.1.0" date="2026-12-04"/></releases>
+  <content_rating type="oars-1.1"/>
+</component>

@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
+
+/*
+ * Design tokens — the same values as the "remoteATP" variable collection in
+ * design/remoteATP.figcraft. Tailwind turns every --color-* into utilities
+ * (bg-surface, text-fg-secondary, border-border, …).
+ */
+@theme {
+  --font-sans: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --font-menu: "Segoe UI", system-ui, sans-serif;
+
+  /*
+   * Brand palette (base):  green #317039 · dark green #143022 · cream #F8EDD9.
+   * Theme "grafite": neutral charcoal backgrounds and light-grey text; the dark green
+   * is the accent (card icon tiles, active Connect) and the cream marks saved items.
+   */
+  --color-brand-green: #317039;
+  --color-brand-dark: #143022;
+  --color-brand-cream: #f8edd9;
+
+  /* backgrounds */
+  --color-titlebar: #111312;
+  --color-tab: #232625;
+  --color-tab-secondary: #1a1c1b;
+  --color-surface: #1d201f; /* sidebar, toolbar, cards */
+  --color-content: #151716; /* main area */
+  --color-input: #2a2e2c; /* search, active nav item, bookmark button */
+  --color-button: #282c2a;
+  --color-button-muted: #222524;
+  --color-hover: #262a28;
+  --color-card-hover: #232725;
+  --color-empty-tile: #1b1e1d;
+  --color-dropdown: #262a28;
+
+  /* borders */
+  --color-border: #262a28;
+  --color-border-empty: #2e3230;
+  --color-border-toolbar: #111312;
+
+  /* text */
+  --color-fg: #ecedec;
+  --color-fg-secondary: #8e9490;
+  --color-fg-muted: #5b605d;
+  --color-fg-card-sub: #a6aba8;
+  --color-icon-titlebar: #a3a8a5;
+
+  /* accent */
+  --color-accent: #143022; /* = brand dark green */
+  --color-accent-hover: #1c4230;
+  --color-accent-light: #f8edd9; /* = brand cream: saved log, unsaved-file dot */
+
+  /* OS badges */
+  --color-ubuntu: #e95420;
+  --color-debian: #ce0056;
+
+  /* native app menu (hamburger) */
+  --color-menu: #1f1f1f;
+  --color-menu-divider: #5e5e5e;
+  --color-menu-fg: #e3e3e3;
+  --color-menu-shortcut: #c7c7c7;
+  --color-menu-hover: #2e2e2e;
+
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-content);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* dark, thin scrollbars like the desktop app */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-input) transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+select option {
+  background: var(--color-input);
+  color: var(--color-fg);
+}
+
+.xterm {
+  height: 100%;
+  padding: 12px;
+}
+
+.xterm-viewport {
+  scrollbar-width: thin;
+}

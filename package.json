@@ -1,0 +1,89 @@
+{
+  "name": "remotessh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RemoteSSH desktop para Linux",
+  "type": "commonjs",
+  "main": "dist/electron/main.js",
+  "scripts": {
+    "build:electron": "tsc -p electron/tsconfig.json",
+    "typecheck": "tsc -p electron/tsconfig.json --noEmit",
+  "test": "vitest run",
+  "test:frontend": "npm --prefix frontend test",
+    "dev": "npm run build:electron && concurrently --kill-others --names frontend,electron \"npm --prefix frontend run dev -- --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "build": "npm run typecheck && npm run build:electron && npm --prefix frontend run build",
+    "dist": "npm run build && electron-builder --linux flatpak",
+    "dist:deb": "npm run build && electron-builder --linux deb",
+    "flatpak-build": "bash scripts/flatpak-build.sh"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "serialport": "^13.0.0",
+    "ssh2": "^1.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ssh2": "^1.15.6",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.0",
+    "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "com.remotessh.RemoteSSH",
+    "productName": "RemoteSSH",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/electron/**/*",
+      "dist/shared/**/*",
+      "frontend/dist/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node",
+      "**/node-pty/**"
+    ],
+    "npmRebuild": true,
+    "linux": {
+      "target": [
+        {
+          "target": "flatpak",
+          "arch": ["x64"]
+        }
+      ],
+      "category": "Network",
+      "executableName": "remotessh",
+      "synopsis": "Cliente SSH, SFTP e terminais remotos",
+      "description": "Cliente desktop Linux para SSH, SFTP, Telnet, serial e encaminhamento de portas.",
+      "desktop": {
+        "Name": "RemoteSSH",
+        "Comment": "Cliente SSH, SFTP e terminais remotos",
+        "Categories": "Network;RemoteAccess;Development;",
+        "StartupWMClass": "remotessh"
+      }
+    },
+    "flatpak": {
+      "runtime": "org.freedesktop.Platform",
+      "runtimeVersion": "26.08",
+      "sdk": "org.freedesktop.Sdk",
+      "base": "org.electronjs.Electron2.BaseApp",
+      "baseVersion": "26.08",
+      "useWaylandFlags": true,
+      "finishArgs": [
+        "--share=ipc",
+        "--share=network",
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--device=dri",
+        "--device=all",
+        "--talk-name=org.freedesktop.secrets",
+        "--env=GDK_USE_PORTAL=1"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+Groups,Label,Tags,Hostname/IP,Protocol,Port,Username
+Firewall,FW-SC-LGS-CENTRO-01,"firewall;lgs",10.20.20.140,ssh,22,admin
+Firewall,FW-SC-LGS-MARIN,firewall,10.20.20.139,ssh,22,admin
+Servidores/Linux,zbxproxy-lgs-01,"zabbix,linux",10.160.0.63,ssh,2222,ubuntu
+Switch,EDDSW-SC-SVK-CLARO-01,,10.20.40.107,telnet,23,atplus
+,PABX,voip,45.229.107.100,ssh,,gabrielconrado

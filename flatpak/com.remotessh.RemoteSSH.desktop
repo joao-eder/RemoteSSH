@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RemoteSSH
+Comment=Cliente SSH, SFTP e terminais remotos
+Exec=remotessh %U
+Icon=com.remotessh.RemoteSSH
+Terminal=false
+Categories=Network;RemoteAccess;Development;
+Keywords=SSH;SFTP;Telnet;Serial;Terminal;
+StartupWMClass=remotessh
