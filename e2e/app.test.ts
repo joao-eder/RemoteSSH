@@ -9,8 +9,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, it } from "vitest";
+// Playwright's own `expect` (locator assertions like toBeVisible/toHaveValue)
+// — the vitest expect cannot handle Playwright locators.
+import { expect, _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
 
 const require = createRequire(import.meta.url);
 const electronPath = require("electron") as string;
@@ -39,11 +41,12 @@ afterAll(async () => {
 describe("RemoteSSH app", () => {
   it("boots straight to the Hosts view", async () => {
     await expect(page.getByPlaceholder("Find a host or ssh user@hostname...")).toBeVisible({ timeout: 30_000 });
-    expect(page.getByRole("button", { name: "New host" })).toBeVisible();
+    // exact: the split button also renders a "New host: mais opções" arrow button
+    await expect(page.getByRole("button", { name: "New host", exact: true })).toBeVisible();
   });
 
   it("creates a host through the details panel (auto-save) and shows the card", async () => {
-    await page.getByRole("button", { name: "New host" }).click();
+    await page.getByRole("button", { name: "New host", exact: true }).click();
     const label = `E2E ${Date.now()}`;
     await page.getByPlaceholder("IP or Hostname").fill("192.0.2.99");
     await page.getByPlaceholder("Label").fill(label);
