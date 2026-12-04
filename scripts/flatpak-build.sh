@@ -14,6 +14,7 @@ done
 
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1786329600}"
 npm ci
+npm ci --prefix frontend
 npm run build
 npx electron-builder --linux dir --x64 --publish never
 
