@@ -34,6 +34,7 @@ function HostForm({ host }: { host?: Host }) {
         port: portNumber(String(data.get("port") || (type === "ssh" ? 22 : 23))),
         protocol: type,
         username: String(data.get("username") ?? "").trim(),
+        legacyAlgorithms: data.get("legacyAlgorithms") === "on",
         groupPath: String(data.get("groupPath") ?? "").trim(),
         tags: String(data.get("tags") ?? "").split(/[;,]/).map((tag) => tag.trim()).filter(Boolean),
         credentialId: String(data.get("credentialId") ?? "") || undefined,
@@ -56,6 +57,7 @@ function HostForm({ host }: { host?: Host }) {
         <Field label="Protocol"><select name="protocol" value={type} onChange={(event) => { const next = event.target.value as "ssh" | "telnet"; setType(next); setPort(next === "ssh" ? "22" : "23"); }} className={inputClass}><option value="ssh">SSH</option><option value="telnet">Telnet (not encrypted)</option></select></Field>
         <Field label="Port"><input name="port" type="number" min={1} max={65535} value={port} onChange={(event) => setPort(event.target.value)} className={inputClass} required /></Field>
         <Field label="Username"><input name="username" defaultValue={host?.username} className={inputClass} autoComplete="off" /></Field>
+        {type === "ssh" && <Field label="Compatibility" hint="Para equipamentos antigos (switches/roteadores) que só suportam algoritmos SSH legados"><label className="flex h-full items-center gap-2 text-sm text-[#aeb6cf]"><input type="checkbox" name="legacyAlgorithms" defaultChecked={host?.legacyAlgorithms ?? false} className="accent-[#4f7cff]" /> Usar algoritmos legados</label></Field>}
         <Field label="Credential"><select name="credentialId" defaultValue={host?.credentialId ?? ""} className={inputClass}><option value="">Ask / SSH agent</option>{credentials.map((credential) => <option key={credential.id} value={credential.id}>{credential.label} ({credential.type})</option>)}</select></Field>
         <Field label="Group" hint="Use / para subgrupos. Ex.: Clientes/Produção"><input name="groupPath" defaultValue={host?.groupPath} list="host-groups" className={inputClass} /><datalist id="host-groups">{groups.map((group) => <option key={group} value={group} />)}</datalist></Field>
         <Field label="Tags" hint="Separe por vírgula ou ponto e vírgula"><input name="tags" defaultValue={host?.tags.join(", ")} className={inputClass} /></Field>

@@ -53,7 +53,8 @@ O renderer traduz nomes de canal para a API tipada em `frontend/src/platform.ts`
 
 ## Terminal
 
-- **SSH** (`ssh2`): host salvo ou destino efêmero `user@host:porta` (Quick Connect — nunca persistido); cadeia de jump hosts com limite de 8 e detecção de ciclo.
+- **SSH** (`ssh2`): host salvo ou destino efêmero `user@host:porta` (Quick Connect — nunca persistido); cadeia de jump hosts com limite de 8 e detecção de ciclo. Hosts podem ativar **algoritmos legados** (`legacyAlgorithms`) para equipamentos que não negociam KEX/ciphers modernos; nesse caso o timeout de handshake sobe para 30 s.
+- Erros de conexão têm handler permanente durante toda a vida do cliente (pré e pós handshake) e são roteados ao dono da sessão; `process.on("uncaughtException")` é a última linha de defesa e registra no log em vez de abrir dialog de crash.
 - **Local**: `node-pty` com `$SHELL` (fallback `/bin/bash`). Se o módulo nativo não estiver disponível, cai para `spawn` **sem PTY**, avisando explicitamente — resize não funciona nesse modo.
 - **Telnet**: socket TCP cru com negociação IAC mínima; não é criptografado.
 - **Serial**: `serialport` com path e baud rate validados; erros nativos são reportados, nunca simulados.

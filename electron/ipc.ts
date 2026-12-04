@@ -63,6 +63,7 @@ function normalizeHost(input: Partial<Host>, current?: Host): Host {
     port: port(input.port, current?.port ?? (protocol === "telnet" ? 23 : 22)),
     protocol,
     username: optionalString(input.username ?? current?.username, "Usuário", 256) ?? "",
+    legacyAlgorithms: changed(input, "legacyAlgorithms") ? Boolean(input.legacyAlgorithms) : current?.legacyAlgorithms ?? false,
     groupPath,
     tags: input.tags === undefined ? current?.tags ?? [] : stringArray(input.tags),
     credentialId,

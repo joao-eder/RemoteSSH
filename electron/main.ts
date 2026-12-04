@@ -32,6 +32,16 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
 }]);
 
+// Last-resort safety net: protocol-level SSH errors (server disconnect,
+// connection reset, decrypt failure) must never surface as Electron crash
+// dialogs. Owners handle their own errors; anything escaping them is logged.
+process.on("uncaughtException", (error) => {
+  console.error("Erro não tratado no processo principal:", errorMessage(error));
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("Promessa rejeitada não tratada:", errorMessage(reason));
+});
+
 let mainWindow: BrowserWindow | undefined;
 let closeApproved = false;
 let quitting = false;

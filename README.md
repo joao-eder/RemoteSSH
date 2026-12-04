@@ -7,6 +7,8 @@ RemoteSSH não possui conta, login, servidor próprio, sincronização, vault on
 ## Recursos
 
 - Hosts SSH e Telnet, grupos/subgrupos, tags e Quick Connect.
+- Modo de compatibilidade por host com algoritmos SSH legados para equipamentos antigos (switches, roteadores e appliances que só suportam KEX/ciphers antigos).
+- Falhas de conexão (servidor fechou a conexão, timeout de handshake, queda de rede) são reportadas na interface, nunca como erro interno do aplicativo.
 - Importação e exportação de hosts em CSV, com validação por linha e deduplicação.
 - Keychain local para senhas e chaves privadas; geração de chaves Ed25519 e RSA.
 - Verificação de chaves de host por fingerprint SHA256 antes da autenticação.

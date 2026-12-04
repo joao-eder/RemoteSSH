@@ -20,6 +20,8 @@ export type Host = {
   credentialId?: string;
   jumpHostId?: string;
   startupSnippetId?: string;
+  /** Enables legacy SSH algorithms (old network equipment). */
+  legacyAlgorithms?: boolean;
   createdAt: string;
   updatedAt: string;
 };

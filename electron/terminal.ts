@@ -208,7 +208,7 @@ export class TerminalManager {
       return;
     }
     session.ssh = active;
-    active.client.on("error", (error) => this.fail(session, error));
+    active.onError((error) => { void this.fail(session, error); });
     active.client.on("close", () => { void this.finish(session); });
     const stream = await new Promise<ClientChannel>((resolve, reject) => {
       active.client.shell({ term: "xterm-256color", cols: 80, rows: 24 }, (error, channel) => {
