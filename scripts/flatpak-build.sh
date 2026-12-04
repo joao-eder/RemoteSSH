@@ -19,11 +19,12 @@ npx electron-builder --linux dir --x64 --publish never
 
 BUILD_DIR="$ROOT/build/flatpak"
 REPO_DIR="$ROOT/build/flatpak-repo"
+VERSION="$(node -p "require('./package.json').version")"
 flatpak-builder --force-clean --user --install-deps-from=flathub --arch=x86_64 \
   "$BUILD_DIR" "$ROOT/flatpak/com.remotessh.RemoteSSH.yml"
 rm -rf "$REPO_DIR"
 flatpak build-export --arch=x86_64 "$REPO_DIR" "$BUILD_DIR" stable
 flatpak build-bundle --arch=x86_64 "$REPO_DIR" \
-  "$ROOT/release/RemoteSSH-0.1.0-x86_64.flatpak" com.remotessh.RemoteSSH stable
+  "$ROOT/release/RemoteSSH-$VERSION-x86_64.flatpak" com.remotessh.RemoteSSH stable
 
-echo "Bundle criado em release/RemoteSSH-0.1.0-x86_64.flatpak"
+echo "Bundle criado em release/RemoteSSH-$VERSION-x86_64.flatpak"

@@ -79,11 +79,27 @@ O manifesto e os metadados estão em `flatpak/`. Em um Linux com `flatpak`, `fla
 npm run flatpak-build
 ```
 
-O script compila o aplicativo, monta o bundle e exporta `release/RemoteSSH-0.1.0-x86_64.flatpak`. O acesso serial no Flatpak atualmente requer `--device=all`; documentação e permissões devem ser revistas antes de uma distribuição pública.
+O script compila o aplicativo, monta o bundle e exporta `release/RemoteSSH-<versão>-x86_64.flatpak` (versão lida do `package.json`). O acesso serial no Flatpak atualmente requer `--device=all`; documentação e permissões devem ser revistas antes de uma distribuição pública.
+
+## CI e releases (GitHub Actions)
+
+O GitHub executa a validação real em **Ubuntu 24.04** (`ubuntu-24.04`):
+
+- **CI** (`.github/workflows/ci.yml`): roda a cada push em `main` e PRs — typecheck, 51 testes, build de produção e um **smoke test** que inicia o Electron de verdade sob `xvfb` (`electron . --smoke` sai com código 0 só se a janela carregar).
+- **Release** (`.github/workflows/release.yml`): roda a cada tag `v*` (ou manualmente em *Actions → Release → Run workflow*). Valida que a tag corresponde à versão do `package.json`, executa `npm run flatpak-build` com `flatpak-builder` e os runtimes do Flathub, e publica o `.flatpak` automaticamente em **Releases**.
+
+Para gerar uma release:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Ao final, o bundle aparece em `https://github.com/joao-eder/RemoteSSH/releases`.
 
 ### Estado da validação
 
-O ambiente de desenvolvimento atual é Windows. TypeScript, testes unitários e builds locais não comprovam compatibilidade com Ubuntu ou Flatpak. A execução em Ubuntu 24.04+, a instalação do bundle, `node-pty`, `serialport`, Secret Service, SSH, SFTP e forwarding precisam ser testados no Linux antes de qualquer afirmação de release validada.
+O ambiente de desenvolvimento atual é Windows. TypeScript, testes unitários e builds locais não comprovam compatibilidade com Ubuntu ou Flatpak. O CI no GitHub Actions cobre build, testes, smoke test do Electron e o build Flatpak em Ubuntu 24.04 — mas a **execução interativa** (SSH/SFTP contra servidores reais, GNOME Keyring, túneis, instalação do bundle no desktop) precisa ser testada manualmente no Linux antes de qualquer afirmação de release validada.
 
 ## Estrutura
 

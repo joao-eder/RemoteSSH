@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux:
+    name: Build, test and smoke (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Typecheck (main process)
+        run: npm run typecheck
+
+      - name: Backend tests (Vitest)
+        run: npm test
+
+      - name: Frontend tests (Vitest)
+        run: npm --prefix frontend test
+
+      - name: Production build (backend + frontend)
+        run: npm run build
+
+      - name: Smoke test — Electron starts and loads the window under Xvfb
+        run: xvfb-run -a npx electron . --smoke --no-sandbox --disable-gpu

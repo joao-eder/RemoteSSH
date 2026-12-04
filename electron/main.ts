@@ -13,6 +13,8 @@ import { TerminalManager } from "./terminal";
 import { errorMessage } from "./utils";
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
+// Headless verification mode: exits 0 once the window finished loading (used by CI).
+const SMOKE_TEST = process.argv.includes("--smoke");
 const PRODUCTION_CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:", "img-src 'self' data:", "connect-src 'none'",
@@ -198,10 +200,14 @@ async function startup(): Promise<void> {
   app.on("activate", () => { if (!mainWindow) void createWindow(store); });
   app.on("window-all-closed", () => app.quit());
   await createWindow(store);
+  if (SMOKE_TEST) {
+    console.log("SMOKE_OK: janela carregada com sucesso.");
+    app.exit(0);
+  }
 }
 
 void startup().catch((error) => {
   console.error("Falha fatal ao iniciar RemoteSSH:", error);
-  if (app.isReady()) dialog.showErrorBox("RemoteSSH não pôde iniciar", errorMessage(error));
+  if (app.isReady() && !SMOKE_TEST) dialog.showErrorBox("RemoteSSH não pôde iniciar", errorMessage(error));
   app.exit(1);
 });
