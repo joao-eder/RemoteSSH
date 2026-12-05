@@ -57,12 +57,13 @@ describe("RemoteSSH app", () => {
     await expect(page.getByPlaceholder("Find a host or ssh user@hostname...")).toBeVisible();
 
     // right-click context menu (design "Host actions"): Connect/Add Telnet/Duplicate/Remove
-    const card = page.getByRole("button", { name: label, exact: true });
+    // the card's accessible name also carries the subtitle, so no exact match here
+    const card = page.getByRole("button", { name: label });
     await card.click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: "Connect" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Add Telnet" })).toBeVisible();
     await page.getByRole("menuitem", { name: "Duplicate" }).click();
-    await expect(page.getByRole("button", { name: `${label} (cópia)`, exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: `${label} (cópia)` })).toBeVisible({ timeout: 10_000 });
   });
 
   it("opens the serial setup and closes it without hardware", async () => {
